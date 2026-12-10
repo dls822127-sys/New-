@@ -1,0 +1,6 @@
+{
+  "name": "DostBook",
+  "description": "A modern, mobile-friendly video-sharing platform to upload, stream, like, comment, share, and moderate videos.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
