@@ -349,6 +349,19 @@ export interface Translations {
     toastReplaySaved: string;
     toastMediaError: string;
   };
+  pwa: {
+    installButton: string;
+    guideTitle: string;
+    guideSubtitle: string;
+    androidTitle: string;
+    androidSteps: string;
+    iosTitle: string;
+    iosSteps: string;
+    desktopTitle: string;
+    desktopSteps: string;
+    close: string;
+    offlineBanner: string;
+  };
 }
 
 const EN: Translations = {
@@ -721,6 +734,19 @@ const EN: Translations = {
     toastReplaySaved: 'Live replay saved as a video!',
     toastMediaError: 'Could not access media source. Check browser permissions or try Screen Share / Video File.',
   },
+  pwa: {
+    installButton: 'Install App',
+    guideTitle: 'Install DostBook on any device',
+    guideSubtitle: 'Works as a fast app on Android, iPhone/iPad, Laptop, and PC.',
+    androidTitle: 'Android (Chrome / Edge)',
+    androidSteps: 'Open the browser menu (⋮) and tap "Install app" or "Add to Home screen".',
+    iosTitle: 'iPhone / iPad (Safari)',
+    iosSteps: 'Tap the Share button in Safari, scroll down, and tap "Add to Home Screen".',
+    desktopTitle: 'Laptop & PC (Chrome / Edge)',
+    desktopSteps: 'Click the Install icon on the right side of the address bar, or open menu → "Install DostBook".',
+    close: 'Got it',
+    offlineBanner: 'Offline mode — showing cached app interface',
+  },
 };
 
 const HI: Translations = {
@@ -1090,6 +1116,19 @@ const HI: Translations = {
     toastLiveEnded: 'लाइव स्ट्रीम समाप्त हो गई।',
     toastReplaySaved: 'लाइव रिकॉर्डिंग वीडियो के रूप में सेव हो गई!',
     toastMediaError: 'कैमरा/माइक एक्सेस नहीं हो सका। अनुमति दें या स्क्रीन शेयर / वीडियो फ़ाइल चुनें।',
+  },
+  pwa: {
+    installButton: 'ऐप इंस्टॉल करें',
+    guideTitle: 'सभी डिवाइस पर DostBook इंस्टॉल करें',
+    guideSubtitle: 'यह Android, iPhone/iPad, लैपटॉप और PC सभी पर ऐप की तरह चलता है।',
+    androidTitle: 'Android (Chrome / Edge)',
+    androidSteps: 'ब्राउज़र के ऊपर दाएँ मेनू (⋮) पर टैप करें और "Install app" या "Add to Home screen" चुनें।',
+    iosTitle: 'iPhone / iPad (Safari)',
+    iosSteps: 'Safari में नीचे Share बटन दबाएँ, फिर स्क्रॉल करके "Add to Home Screen" चुनें।',
+    desktopTitle: 'लैपटॉप और PC (Chrome / Edge)',
+    desktopSteps: 'एड्रेस बार के दाईं ओर Install आइकन पर क्लिक करें, या मेनू → "Install DostBook" चुनें।',
+    close: 'ठीक है',
+    offlineBanner: 'ऑफ़लाइन मोड — कैश्ड ऐप इंटरफ़ेस चल रहा है',
   },
 };
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#E11D48"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="url(#dostbookGrad)"/>
+  <path d="M196 158.5C196 146.9 208.7 139.8 218.6 145.8L364.2 233.3C373.8 239.1 373.8 252.9 364.2 258.7L218.6 346.2C208.7 352.2 196 345.1 196 333.5V158.5Z" fill="#FFFFFF"/>
+  <defs>
+    <linearGradient id="dostbookGrad" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F43F5E"/>
+      <stop offset="1" stop-color="#BE123C"/>
+    </linearGradient>
+  </defs>
+</svg>

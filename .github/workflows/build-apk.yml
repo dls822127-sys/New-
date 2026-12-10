@@ -1,0 +1,222 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Verify Java environment
+        run: |
+          java -version
+          echo "JAVA_HOME=${JAVA_HOME}"
+          JAVA_MAJOR=$(java -version 2>&1 | head -n 1 | sed -E 's/.*version "([0-9]+).*/\1/')
+          if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 17 ]; then
+            echo "Error: Java 17 or newer is required (detected: ${JAVA_MAJOR:-unknown})."
+            exit 1
+          fi
+
+      - name: Install web dependencies and build app
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+          npm run build
+
+      - name: Prepare Android Capacitor project
+        env:
+          CI: 'true'
+          APP_URL: ${{ vars.APP_URL || 'https://ais-pre-6m6mky4sbheefxrduyq6e3-121519895441.asia-southeast1.run.app' }}
+        run: |
+          npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+          node <<'EOF'
+          const fs = require('node:fs');
+          const config = {
+            appId: 'com.dostbook.app',
+            appName: 'DostBook',
+            webDir: 'dist',
+            server: {
+              url: process.env.APP_URL,
+              androidScheme: 'https',
+              cleartext: false,
+            },
+          };
+          fs.writeFileSync('capacitor.config.json', JSON.stringify(config, null, 2));
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const manifestPath = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
+          let manifest = fs.readFileSync(manifestPath, 'utf8');
+          const perms = [
+            'android.permission.INTERNET',
+            'android.permission.CAMERA',
+            'android.permission.RECORD_AUDIO',
+            'android.permission.MODIFY_AUDIO_SETTINGS',
+          ];
+          const missing = perms
+            .filter((p) => !manifest.includes(p))
+            .map((p) => `    <uses-permission android:name="${p}" />`)
+            .join('\n');
+          if (missing) {
+            manifest = manifest.replace('<application', `${missing}\n\n    <application`);
+            fs.writeFileSync(manifestPath, manifest);
+          }
+
+          const resDir = path.join('android', 'app', 'src', 'main', 'res');
+          const srcIcon512 = path.join('public', 'pwa-512x512.png');
+          const srcIcon192 = path.join('public', 'pwa-192x192.png');
+          if (fs.existsSync(resDir) && fs.existsSync(srcIcon512)) {
+            for (const entry of fs.readdirSync(resDir)) {
+              if (!entry.startsWith('mipmap-')) continue;
+              const dir = path.join(resDir, entry);
+              const src = entry.includes('mdpi') || entry.includes('hdpi') ? srcIcon192 : srcIcon512;
+              if (!fs.existsSync(src)) continue;
+              for (const name of ['ic_launcher.png', 'ic_launcher_round.png']) {
+                const target = path.join(dir, name);
+                if (fs.existsSync(target)) fs.copyFileSync(src, target);
+              }
+            }
+          }
+          EOF
+
+      - name: Create temporary debug keystore
+        run: |
+          mkdir -p "${HOME}/.android"
+          if [ ! -f "${HOME}/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "${HOME}/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -f "${HOME}/.android/debug.keystore"
+
+      - name: Build debug APK
+        run: |
+          chmod +x ./android/gradlew
+          cd android
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify debug APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ] || [ ! -s "$APK_PATH" ]; then
+            echo "Expected debug APK not found or empty: $APK_PATH"
+            if [ -d "android/app/build/outputs/apk" ]; then
+              find android/app/build/outputs/apk -type f -name "*.apk"
+            fi
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dostbook-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Prepare APK release asset
+        id: prepare_asset
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          SAFE_REPO=$(echo "$REPO_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+|-+$//g')
+          SAFE_REPO="${SAFE_REPO:-dostbook}"
+          ASSET_DIR="${RUNNER_TEMP}/apk-release"
+          mkdir -p "$ASSET_DIR"
+          ASSET_NAME="${SAFE_REPO}-debug-build-${RUN_NUMBER}.apk"
+          ASSET_PATH="${ASSET_DIR}/${ASSET_NAME}"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$ASSET_PATH"
+          echo "asset_path=${ASSET_PATH}" >> "$GITHUB_OUTPUT"
+          echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK to GitHub Releases
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_PATH: ${{ steps.prepare_asset.outputs.asset_path }}
+          ASSET_NAME: ${{ steps.prepare_asset.outputs.asset_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          gh --version
+          test -s "$ASSET_PATH"
+          RELEASE_TAG="debug-apk-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
+          NOTES="Automatically generated debug APK built by GitHub Actions.
+          - Run number: ${RUN_NUMBER}
+          - Run attempt: ${RUN_ATTEMPT}
+          - Commit: ${COMMIT_SHA}
+          - Intended for testing only (signed with temporary debug keystore, not a Play Store production release)."
+          gh release create "$RELEASE_TAG" "$ASSET_PATH" \
+            --target "$COMMIT_SHA" \
+            --title "Debug APK Build #${RUN_NUMBER}" \
+            --notes "$NOTES" \
+            --latest
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Report APK download result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_OUTCOME: ${{ steps.publish_release.outcome }}
+          RELEASE_TAG: ${{ steps.publish_release.outputs.release_tag }}
+          ASSET_NAME: ${{ steps.prepare_asset.outputs.asset_name }}
+        run: |
+          if [ "$RELEASE_OUTCOME" = "success" ] && [ -n "$RELEASE_TAG" ]; then
+            RELEASE_URL=$(gh release view "$RELEASE_TAG" --json url --jq '.url')
+            echo "Release published: ${RELEASE_URL}"
+            {
+              echo "### Debug APK Ready"
+              echo "- **Release Tag:** \`${RELEASE_TAG}\`"
+              echo "- **APK File:** \`${ASSET_NAME}\`"
+              echo "- **Direct Release Link:** ${RELEASE_URL}"
+              echo "- Backup artifact \`dostbook-debug-apk\` is also available in this workflow run."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::GitHub Release publishing failed, but the APK build and artifact upload succeeded."
+            {
+              echo "### Debug APK Built (Artifact Available)"
+              echo "- GitHub Release publishing failed, but the APK build succeeded."
+              echo "- Download \`dostbook-debug-apk\` from this workflow run's **Artifacts** section."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -15,6 +15,7 @@ import { useLanguage } from '../context/LanguageContext.tsx';
 import { useRouter } from '../context/RouterContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { Avatar } from './Avatar.tsx';
+import { OfflineIndicator, PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface LayoutProps {
   children: ReactNode;
@@ -167,6 +168,8 @@ export function Layout({ children }: LayoutProps) {
                 हिंदी
               </button>
             </div>
+
+            <PWAInstallButton />
 
             <button
               type="button"
@@ -329,6 +332,7 @@ export function Layout({ children }: LayoutProps) {
           </button>
         </div>
       </nav>
+      <OfflineIndicator />
     </div>
   );
 }
